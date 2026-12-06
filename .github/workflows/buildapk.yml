@@ -41,10 +41,12 @@ jobs:
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i 's/<application/<uses-permission android:name="android.permission.CAMERA" \/>\n    <uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.BLUETOOTH" \/>\n    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" \/>\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" \/>\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" \/>\n    <application/' "$MANIFEST"
           if [ -f icon-512.png ]; then
+            rm -rf android/app/src/main/res/mipmap-anydpi-v26
             for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
               mkdir -p "android/app/src/main/res/$dir"
               cp icon-512.png "android/app/src/main/res/$dir/ic_launcher.png"
               cp icon-512.png "android/app/src/main/res/$dir/ic_launcher_round.png"
+              cp icon-512.png "android/app/src/main/res/$dir/ic_launcher_foreground.png"
             done
           fi
 
