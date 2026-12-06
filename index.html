@@ -1311,6 +1311,12 @@
     let activeReceiptSale = null;
     let cachedBtCharacteristic = null;
 
+    let __uidSeq = 0;
+    function generateUniqueId() {
+      __uidSeq = (__uidSeq + 1) % 1000;
+      return Date.now() * 1000 + __uidSeq;
+    }
+
     const rp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
     const formatLocalDate = (dObj = new Date()) => {
       const y = dObj.getFullYear();
@@ -1468,6 +1474,13 @@
             resetPin: String(parsed.resetPin || '123456'),
             scriptUrl: parsed.scriptUrl || DEFAULT_SCRIPT_URL
           };
+          if (Array.isArray(state.purchases)) {
+            state.purchases.forEach((p, i) => {
+              if (p && (p.id === undefined || p.id === null || p.id === '')) {
+                p.id = generateUniqueId() + i;
+              }
+            });
+          }
         } catch (e) {}
       }
       applyDynamicPrintCss();
@@ -2409,7 +2422,7 @@
       if (src === 'Kas (Tunai)') state.wallets.tunai = Number(state.wallets.tunai || 0) - amt;
       else state.wallets.qris = Number(state.wallets.qris || 0) - amt;
       state.wallets.agen = Number(state.wallets.agen || 0) + amt;
-      state.cash.unshift({ id: Date.now(), date: todayStr(), type: 'Keluar', desc: 'Isi Saldo Agen Digital', amount: amt, wallet: src });
+      state.cash.unshift({ id: generateUniqueId(), date: todayStr(), type: 'Keluar', desc: 'Isi Saldo Agen Digital', amount: amt, wallet: src });
       closeDepositModal();
       renderAll();
       syncPushToSheets();
@@ -2630,7 +2643,7 @@
         if (dpPaid > 0) {
           state.wallets.tunai = Number(state.wallets.tunai || 0) + (direction * dpPaid);
           if (direction === 1) {
-            const cashId = sale.dpCashId || (Date.now() + Math.floor(Math.random() * 1000) + 1);
+            const cashId = sale.dpCashId || generateUniqueId();
             sale.dpCashId = cashId;
             state.cash.unshift({
               id: cashId,
@@ -2652,7 +2665,7 @@
         }
         const sisa = Math.max(0, total - dpPaid);
         if (direction === 1 && sisa > 0) {
-          const debtId = sale.debtId || (Date.now() + Math.floor(Math.random() * 1000));
+          const debtId = sale.debtId || generateUniqueId();
           sale.debtId = debtId;
           state.debts.unshift({
             id: debtId,
@@ -2717,7 +2730,7 @@
         const summary = note ? `${baseSummary} [${note}]` : baseSummary;
 
         saleObj = {
-          id: Date.now(),
+          id: generateUniqueId(),
           date: txDate,
           time: txTime,
           kind: 'Barang Fisik',
@@ -2745,7 +2758,7 @@
         const summary = note ? `${baseSummary} [${note}]` : baseSummary;
 
         saleObj = {
-          id: Date.now(),
+          id: generateUniqueId(),
           date: txDate,
           time: txTime,
           kind: 'Jasa Digital',
@@ -2944,7 +2957,7 @@
           const seq = getNextSkuNumber();
           state.skuCounter = seq;
           const sku = formatSkuCode(category, seq);
-          state.stock.push({ id: Date.now(), tanggal: todayStr(), sku, supplier, name, category, unit, barcode, unitPrice: unitPrice > 0 ? unitPrice : modal, ongkir, modal, price, qty });
+          state.stock.push({ id: generateUniqueId(), tanggal: todayStr(), sku, supplier, name, category, unit, barcode, unitPrice: unitPrice > 0 ? unitPrice : modal, ongkir, modal, price, qty });
         }
       }
       resetStockForm();
@@ -2985,9 +2998,12 @@
     function editPurchase(idx) {
       const p = state.purchases[idx];
       if (!p) return;
+      if (p.id === undefined || p.id === null || p.id === '') {
+        p.id = generateUniqueId();
+      }
       switchTab('pembelian');
       switchPembelianSubtab('catat');
-      document.getElementById('editingPurchaseId').value = p.id || idx;
+      document.getElementById('editingPurchaseId').value = p.id;
       document.getElementById('buyFormTitle').textContent = 'Edit Pembelian: ' + (p.itemName || 'Barang');
       document.getElementById('saveBuyBtn').textContent = 'Simpan Perubahan Pembelian';
       document.getElementById('cancelEditBuyBtn').classList.remove('hidden');
@@ -3371,7 +3387,7 @@
       const finalItemName = typedName || (selectedId ? (state.stock.find(s => String(s.id) === String(selectedId))?.name || '') : '');
       if (!finalItemName) return alert('Pilih barang dari stok atau isi Nama Barang terlebih dahulu.');
 
-      let preservedPurchaseId = Date.now();
+      let preservedPurchaseId = generateUniqueId();
       let preservedDate = todayStr();
       if (editingId) {
         const oldIdx = state.purchases.findIndex(item => String(item.id) === String(editingId));
@@ -3423,7 +3439,7 @@
         state.skuCounter = seq;
         const sku = formatSkuCode(defaultCat, seq);
         const newItem = {
-          id: Date.now(),
+          id: generateUniqueId(),
           tanggal: todayStr(),
           sku,
           name: finalItemName,
@@ -3450,7 +3466,7 @@
       if (payMethod === 'Kas (Tunai)') state.wallets.tunai = Number(state.wallets.tunai || 0) - total;
       else if (payMethod === 'QRIS') state.wallets.qris = Number(state.wallets.qris || 0) - total;
       else if (payMethod === 'Hutang') {
-        linkedDebtId = Date.now() + Math.floor(Math.random() * 1000);
+        linkedDebtId = generateUniqueId();
         state.debts.unshift({
           id: linkedDebtId,
           purchaseId: preservedPurchaseId,
@@ -3519,8 +3535,8 @@
       state.wallets[toKey] = Number(state.wallets[toKey] || 0) + amt;
       const suffix = note ? ` (${note})` : '';
       const nowDate = todayStr();
-      state.cash.unshift({ id: Date.now() + 1, date: nowDate, type: 'Masuk', desc: `Transfer dari ${fromW}${suffix}`, amount: amt, wallet: toW });
-      state.cash.unshift({ id: Date.now(), date: nowDate, type: 'Keluar', desc: `Transfer ke ${toW}${suffix}`, amount: amt, wallet: fromW });
+      state.cash.unshift({ id: generateUniqueId(), date: nowDate, type: 'Masuk', desc: `Transfer dari ${fromW}${suffix}`, amount: amt, wallet: toW });
+      state.cash.unshift({ id: generateUniqueId(), date: nowDate, type: 'Keluar', desc: `Transfer ke ${toW}${suffix}`, amount: amt, wallet: fromW });
       closeWalletTransferModal();
       renderAll();
       syncPushToSheets();
@@ -3541,7 +3557,7 @@
         }
       }
 
-      state.cash.unshift({ id: Date.now(), date: todayStr(), type, desc, amount, wallet });
+      state.cash.unshift({ id: generateUniqueId(), date: todayStr(), type, desc, amount, wallet });
       const delta = type === 'Masuk' ? amount : -amount;
       if (wallet === 'Kas (Tunai)') state.wallets.tunai = Number(state.wallets.tunai || 0) + delta;
       else state.wallets.qris = Number(state.wallets.qris || 0) + delta;
@@ -4280,7 +4296,7 @@
       }
       const payload = {
         app: 'Luculucu_Pembukuan_Toko',
-        version: 'v13.9.2',
+        version: 'v' + (typeof APP_BUILD_VERSION !== 'undefined' ? APP_BUILD_VERSION : '13.9.4'),
         exportedAt: new Date().toISOString(),
         state: clonedState
       };
@@ -4550,20 +4566,25 @@
         const items = Array.isArray(s.items) && s.items.length > 0
           ? s.items
           : [{ name: s.summary, qty: 1, unit: 'trx', modal: s.modalTotal || 0, price: s.total || 0 }];
+        const firstAvailableIdx = items.findIndex(it => Number(it.qty ?? 0) > 0);
+        if (firstAvailableIdx === -1) {
+          return alert('Semua barang pada transaksi penjualan ini sudah habis diretur.');
+        }
         if (items.length > 1) {
           itemWrap.classList.remove('hidden');
-          itemSel.innerHTML = items.map((it, i) => `<option value="${i}">${escapeHtml(it.name)} (Qty: ${it.qty} @ ${rp(it.price)})</option>`).join('');
+          itemSel.innerHTML = items.map((it, i) => {
+            const rem = Number(it.qty ?? 0);
+            return `<option value="${i}" ${rem <= 0 ? 'disabled' : ''}>${escapeHtml(it.name)} (Sisa Qty: ${rem} @ ${rp(it.price)})</option>`;
+          }).join('');
         } else {
           itemWrap.classList.add('hidden');
           itemSel.innerHTML = `<option value="0">${escapeHtml(items[0].name)}</option>`;
         }
-        const maxFirstQty = Number(items[0].qty ?? 0);
-        if (maxFirstQty <= 0 && items.every(it => Number(it.qty ?? 0) <= 0)) {
-          return alert('Semua barang pada transaksi penjualan ini sudah habis diretur.');
-        }
-        itemSel.value = '0';
-        qtyInp.max = Math.max(0, maxFirstQty);
-        qtyInp.value = maxFirstQty > 0 ? 1 : 0;
+        const selectedItem = items[firstAvailableIdx];
+        const maxFirstQty = Number(selectedItem.qty ?? 0);
+        itemSel.value = String(firstAvailableIdx);
+        qtyInp.max = Math.max(1, maxFirstQty);
+        qtyInp.value = 1;
         document.getElementById('returWalletInput').value = s.payMethod === 'QRIS' || s.payMethod === 'Transfer Bank' ? 'QRIS' : 'Kas (Tunai)';
       } else {
         const p = state.purchases[idx];
@@ -5081,7 +5102,7 @@
       if (document.getElementById('kasTotalMasuk')) document.getElementById('kasTotalMasuk').textContent = rp(totalMasuk);
       if (document.getElementById('kasTotalKeluar')) document.getElementById('kasTotalKeluar').textContent = rp(totalKeluar);
       if (document.getElementById('kasTotalBersih')) document.getElementById('kasTotalBersih').textContent = rp(arusKasBersihBulan);
-      if (document.getElementById('kasSaldoDompetSub')) document.getElementById('kasSaldoDompetSub').textContent = `Saldo Dompet Saat Ini (Tunai + QRIS): ${rp(saldoDompetAktif)}`;
+      if (document.getElementById('kasSaldoDompetSub')) document.getElementById('kasSaldoDompetSub').textContent = `Tunai: ${rp(state.wallets.tunai || 0)} • QRIS/Bank: ${rp(state.wallets.qris || 0)} (Total: ${rp(saldoDompetAktif)})`;
       const fCashQ = String(document.getElementById('filterCashSearch')?.value || '').trim().toLowerCase();
       const fCashType = document.getElementById('filterCashType')?.value || 'ALL';
       const fCashWallet = document.getElementById('filterCashWallet')?.value || 'ALL';
