@@ -1,0 +1,8 @@
+{
+  "appId": "com.valan.luculucupos",
+  "appName": "Luculucu POS",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
