@@ -3,7 +3,7 @@
   "appName": "Luculucu POS",
   "webDir": "www",
   "server": {
-    "url": "https://cumabuatgamelab-lgtm.github.io/Luculucu-pis-webview/",
+    "url": "https://cumabuatgameloh-lgtm.github.io/Luculucu-pos-webview/",
     "cleartext": false,
     "androidScheme": "https"
   }
