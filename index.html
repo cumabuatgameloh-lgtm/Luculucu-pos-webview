@@ -4,9 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#4338ca" />
+  <meta name="app-version" content="13.9.4" />
+  <link rel="manifest" href="./manifest.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>Luculucu by Valan - Pembukuan Toko & Jasa Digital (v13.9.3 APK Ready)</title>
+  <title>Luculucu by Valan - Pembukuan Toko & Jasa Digital (v13.9.4 APK Ready)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -138,6 +140,10 @@
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="checkAndApplyOneClickUpdate(true)" title="Cek & Terapkan Update (1x Klik)" class="inline-flex items-center gap-1 bg-sky-50 hover:bg-sky-100 active:scale-95 text-sky-700 border border-sky-200 px-2.5 py-2 rounded-xl text-xs font-bold transition">
+            <span>↻</span>
+            <span>Update</span>
+          </button>
           <button type="button" onclick="syncPushToSheets(true)" title="Kirim ke Google Sheets" class="md:hidden inline-flex items-center gap-1 bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-700 border border-indigo-200 px-2.5 py-2 rounded-xl text-xs font-bold transition">
             <span>☁️</span>
             <span>Sync</span>
@@ -153,6 +159,7 @@
 
       <!-- Tombol Cloud & Excel (Selalu tampil di Desktop, dapat dibuka/tutup di HP agar hemat layar) -->
       <div id="headerToolsDrawer" class="hidden md:flex flex-wrap gap-2 w-full mt-3 pt-3 border-t border-slate-100">
+        <button type="button" onclick="checkAndApplyOneClickUpdate(true)" class="flex-1 sm:flex-none bg-sky-600 hover:bg-sky-700 active:scale-95 text-white text-xs md:text-sm px-3 py-2 rounded-xl font-semibold transition">↻ Cek Update (1x Klik)</button>
         <button type="button" onclick="syncPullFromSheets(true)" class="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs md:text-sm px-3 py-2 rounded-xl font-semibold transition">↓ Tarik Data Sheets</button>
         <button type="button" onclick="syncPushToSheets(true)" class="flex-1 sm:flex-none bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs md:text-sm px-3 py-2 rounded-xl font-semibold transition">↑ Kirim ke Sheets</button>
         <button type="button" onclick="exportToExcel()" class="flex-1 sm:flex-none bg-amber-600 hover:bg-amber-700 active:scale-95 text-white text-xs md:text-sm px-3 py-2 rounded-xl font-semibold transition">Export Semua (.xlsx)</button>
@@ -5539,6 +5546,112 @@ function doPost(e) {
         statusEl.textContent = 'Status Sinkronisasi: Mode Offline — Data otomatis disimpan di perangkat';
       }
     });
+
+    const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.content || '13.9.4';
+
+    async function checkAndApplyOneClickUpdate(notifyIfLatest = true) {
+      const statusEl = document.getElementById('syncStatusText');
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        alert('Perangkat sedang offline. Sambungkan internet untuk mengecek pembaruan.');
+        return;
+      }
+
+      try {
+        if (statusEl) {
+          statusEl.className = 'text-[11px] md:text-xs text-amber-600 mt-0.5 truncate';
+          statusEl.textContent = 'Status Update: Mengecek versi terbaru...';
+        }
+
+        // Ambil versi terbaru langsung dari server (bypass cache)
+        const cacheBustUrl = `${window.location.origin}${window.location.pathname}?_v=${Date.now()}`;
+        const res = await fetch(cacheBustUrl, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const htmlText = await res.text();
+        const match = htmlText.match(/name="app-version"\s+content="([^"]+)"/i);
+        const remoteVersion = match ? match[1].trim() : null;
+
+        // Bersihkan cache Service Worker / Cache Storage lama agar versi baru langsung dipakai
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const reg of regs) {
+            await reg.update();
+          }
+        }
+
+        if (remoteVersion && remoteVersion !== APP_BUILD_VERSION) {
+          alert(`Update tersedia (v${APP_BUILD_VERSION} → v${remoteVersion}). Aplikasi akan dimuat ulang sekarang.`);
+          window.location.replace(`${window.location.origin}${window.location.pathname}?reload=${Date.now()}`);
+          return;
+        }
+
+        if (confirm('Pengecekan selesai. Muat ulang sekarang untuk menerapkan versi/cache terbaru?')) {
+          window.location.replace(`${window.location.origin}${window.location.pathname}?reload=${Date.now()}`);
+        } else {
+          if (statusEl) {
+            statusEl.className = 'text-[11px] md:text-xs text-emerald-600 mt-0.5 truncate';
+            statusEl.textContent = `Status Aplikasi: Versi Terbaru (v${APP_BUILD_VERSION})`;
+          }
+          if (notifyIfLatest) {
+            alert(`Aplikasi sudah berada pada versi terbaru (v${APP_BUILD_VERSION}).`);
+          }
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.className = 'text-[11px] md:text-xs text-rose-600 mt-0.5 truncate';
+          statusEl.textContent = 'Status Update: Gagal mengecek update (' + err.message + ')';
+        }
+        alert('Gagal mengecek pembaruan: ' + err.message);
+      }
+    }
+
+    // Daftarkan Service Worker agar aplikasi tetap bisa dibuka offline & siap untuk PWA/APK
+    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+      window.addEventListener('load', async () => {
+        try {
+          await navigator.serviceWorker.register('./sw.js');
+        } catch (e) {
+          // Fallback otomatis menggunakan inline Blob Service Worker jika ./sw.js belum diunggah
+          try {
+            const swCode = `
+              const CACHE_NAME = 'luculucu-pos-v${APP_BUILD_VERSION}';
+              self.addEventListener('install', (event) => {
+                self.skipWaiting();
+              });
+              self.addEventListener('activate', (event) => {
+                event.waitUntil(
+                  caches.keys().then((keys) =>
+                    Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+                  ).then(() => self.clients.claim())
+                );
+              });
+              self.addEventListener('fetch', (event) => {
+                if (event.request.method !== 'GET') return;
+                const reqUrl = new URL(event.request.url);
+                const isSameOrigin = reqUrl.origin === self.location.origin;
+                event.respondWith(
+                  fetch(event.request)
+                    .then((res) => {
+                      if (isSameOrigin && res && res.status === 200 && res.type === 'basic') {
+                        const copy = res.clone();
+                        caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
+                      }
+                      return res;
+                    })
+                    .catch(() => caches.match(event.request))
+                );
+              });
+            `;
+            const blob = new Blob([swCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(blob);
+            await navigator.serviceWorker.register(swUrl);
+          } catch (_) {}
+        }
+      });
+    }
 
     document.addEventListener('DOMContentLoaded', async () => {
       const curM = currentMonthStr();
