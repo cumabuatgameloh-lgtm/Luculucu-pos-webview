@@ -50,7 +50,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Configure Android Permissions, WebView Camera & App Icon (Idempotent)
+      - name: Configure Android Permissions & App Icon
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ]; then
@@ -64,59 +64,6 @@ jobs:
               sed -i 's/<application/<uses-feature android:name="android.hardware.camera" android:required="false" \/>\n    <application/' "$MANIFEST"
             fi
           fi
-
-          # Konfigurasi MainActivity.java agar WebView otomatis mengizinkan akses kamera (WebRTC) & download file
-          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
-          if [ -n "$MAIN_ACT" ]; then
-            PKG_LINE=$(grep "^package " "$MAIN_ACT")
-            cat <<EOF > "$MAIN_ACT"
-$PKG_LINE
-
-import android.Manifest;
-import android.content.pm.PackageManager;
-import android.os.Bundle;
-import android.webkit.PermissionRequest;
-import android.webkit.WebChromeClient;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
-import com.getcapacitor.BridgeActivity;
-
-public class MainActivity extends BridgeActivity {
-    private static final int CAMERA_PERMISSION_REQUEST_CODE = 1001;
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION_REQUEST_CODE);
-        }
-    }
-
-    @Override
-    public void onStart() {
-        super.onStart();
-        if (this.bridge != null && this.bridge.getWebView() != null) {
-            WebView webView = this.bridge.getWebView();
-            WebSettings settings = webView.getSettings();
-            settings.setJavaScriptEnabled(true);
-            settings.setDomStorageEnabled(true);
-            settings.setMediaPlaybackRequiresUserGesture(false);
-            settings.setAllowFileAccess(true);
-            settings.setAllowContentAccess(true);
-            webView.setWebChromeClient(new WebChromeClient() {
-                @Override
-                public void onPermissionRequest(final PermissionRequest request) {
-                    runOnUiThread(() -> request.grant(request.getResources()));
-                }
-            });
-        }
-    }
-}
-EOF
-          fi
-
           if [ -f icon-512.png ]; then
             rm -rf android/app/src/main/res/mipmap-anydpi-v26
             for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
